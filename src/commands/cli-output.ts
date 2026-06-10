@@ -2,6 +2,9 @@ import type { CommandRequestResult } from '../client.ts';
 import type { CommandName } from './command-metadata.ts';
 import type { CliOutput } from './command-contract.ts';
 import {
+  a11yAuditCliOutput,
+  a11yLintCliOutput,
+  a11yReportCliOutput,
   appStateCliOutput,
   appsCliOutput,
   bootCliOutput,
@@ -21,6 +24,7 @@ import {
   sessionCliOutput,
   snapshotCliOutput,
   tapCliOutput,
+  voiceOverCliOutput,
 } from './client-output.ts';
 import {
   batchCliOutput,
@@ -80,6 +84,10 @@ const cliOutputFormatters: Partial<Record<CommandName, CliOutputFormatter>> = {
       format: input.format as Parameters<typeof getCliOutput>[0]['format'],
     }),
   is: resultOutput(isCliOutput),
+  'a11y-lint': resultOutput(a11yLintCliOutput),
+  voiceover: resultOutput(voiceOverCliOutput),
+  'a11y-audit': resultOutput(a11yAuditCliOutput),
+  'a11y-report': resultOutput(a11yReportCliOutput),
   find: resultOutput(findCliOutput),
   perf: resultOutput(perfCliOutput),
   prepare: messageOutput,

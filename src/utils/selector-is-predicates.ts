@@ -1,5 +1,5 @@
 import type { Platform } from './device.ts';
-import type { SnapshotState } from './snapshot.ts';
+import { nodeAccessibilityLabel, type SnapshotState } from './snapshot.ts';
 import { isNodeVisibleInEffectiveViewport } from './mobile-snapshot-semantics.ts';
 import { isNodeEditable, isNodeVisible } from './selector-node.ts';
 import {
@@ -9,10 +9,34 @@ import {
   normalizeType,
 } from './snapshot-processing.ts';
 
-type IsPredicate = 'visible' | 'hidden' | 'exists' | 'editable' | 'selected' | 'text';
+type IsPredicate =
+  | 'visible'
+  | 'hidden'
+  | 'exists'
+  | 'editable'
+  | 'selected'
+  | 'text'
+  | 'accessible'
+  | 'labeled';
+
+// Predicates that compare against a trailing expected value, like `is text` / `is labeled`.
+const VALUE_PREDICATES = new Set<IsPredicate>(['text', 'labeled']);
 
 export function isSupportedPredicate(input: string): input is IsPredicate {
-  return ['visible', 'hidden', 'exists', 'editable', 'selected', 'text'].includes(input);
+  return [
+    'visible',
+    'hidden',
+    'exists',
+    'editable',
+    'selected',
+    'text',
+    'accessible',
+    'labeled',
+  ].includes(input);
+}
+
+export function isValuePredicate(input: string): boolean {
+  return VALUE_PREDICATES.has(input as IsPredicate);
 }
 
 export function evaluateIsPredicate(params: {
@@ -26,6 +50,8 @@ export function evaluateIsPredicate(params: {
   const actualText = extractNodeText(node);
   const editable = isNodeEditable(node, platform);
   const selected = node.selected === true;
+  const accessibleName = nodeAccessibilityLabel(node);
+  const accessible = accessibleName !== '' && node.isAccessibilityElement !== false;
   const visible =
     predicate === 'text' ? isNodeVisible(node) : isAssertionVisible(node, nodes, platform);
   let pass = false;
@@ -45,16 +71,51 @@ export function evaluateIsPredicate(params: {
     case 'text':
       pass = actualText === (expectedText ?? '');
       break;
+    case 'labeled':
+      pass = accessibleName === (expectedText ?? '');
+      break;
+    case 'accessible':
+      pass = accessible;
+      break;
   }
-  const details =
-    predicate === 'text'
-      ? `expected="${expectedText ?? ''}" actual="${actualText}"`
-      : `actual=${JSON.stringify({
-          visible,
-          editable,
-          selected,
-        })}`;
+  const details = describeIsPredicate({
+    predicate,
+    expectedText,
+    actualText,
+    accessibleName,
+    node,
+    visible,
+    editable,
+    selected,
+  });
   return { pass, actualText, details };
+}
+
+function describeIsPredicate(params: {
+  predicate: Exclude<IsPredicate, 'exists'>;
+  expectedText?: string;
+  actualText: string;
+  accessibleName: string;
+  node: SnapshotState['nodes'][number];
+  visible: boolean;
+  editable: boolean;
+  selected: boolean;
+}): string {
+  const { predicate, expectedText, actualText, accessibleName, node, visible, editable, selected } =
+    params;
+  if (predicate === 'text') {
+    return `expected="${expectedText ?? ''}" actual="${actualText}"`;
+  }
+  if (predicate === 'labeled') {
+    return `expected="${expectedText ?? ''}" actual="${accessibleName}"`;
+  }
+  if (predicate === 'accessible') {
+    return `actual=${JSON.stringify({
+      label: accessibleName,
+      isAccessibilityElement: node.isAccessibilityElement,
+    })}`;
+  }
+  return `actual=${JSON.stringify({ visible, editable, selected })}`;
 }
 
 function isAssertionVisible(

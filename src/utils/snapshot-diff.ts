@@ -1,3 +1,4 @@
+import { decodeAccessibilityTraits } from './accessibility-traits.ts';
 import type { SnapshotNode } from './snapshot.ts';
 import {
   buildSnapshotDisplayLines,
@@ -38,7 +39,24 @@ function snapshotNodeToComparableLine(node: SnapshotNode, depthOverride?: number
   const selectedPart = node.selected === true ? 'selected' : 'unselected';
   const hittablePart = node.hittable === true ? 'hittable' : 'not-hittable';
   const depthPart = String(depthOverride ?? node.depth ?? 0);
-  return [depthPart, role, textPart, enabledPart, selectedPart, hittablePart].join('|');
+  // Append an accessibility signature so a11y regressions (a dropped label, a changed trait, a
+  // control turning non-accessible) surface in `diff`. Nodes without a11y data (Android, older iOS)
+  // produce a constant empty signature, so existing diffs are unaffected.
+  const a11yPart = accessibilityComparableSignature(node);
+  return [depthPart, role, textPart, enabledPart, selectedPart, hittablePart, a11yPart].join('|');
+}
+
+function accessibilityComparableSignature(node: SnapshotNode): string {
+  const traits = decodeAccessibilityTraits(node.traits);
+  const traitPart = traits.length > 0 ? [...traits].sort().join(',') : '';
+  const a11yFlagPart =
+    node.isAccessibilityElement === false
+      ? 'not-a11y'
+      : node.isAccessibilityElement === true
+        ? 'a11y'
+        : '';
+  const hintPart = node.hint?.trim() ? 'hint' : '';
+  return `traits=${traitPart};${a11yFlagPart};hint=${hintPart}`;
 }
 
 export function buildSnapshotDiff(

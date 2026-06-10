@@ -39,6 +39,7 @@ export type RunnerCommand = {
     | 'keyboardDismiss'
     | 'keyboardReturn'
     | 'alert'
+    | 'accessibilityAudit'
     | 'pinch'
     | 'recordStart'
     | 'recordStop'
@@ -84,6 +85,8 @@ export type RunnerCommand = {
   raw?: boolean;
   fullscreen?: boolean;
   synthesized?: boolean;
+  /** accessibilityAudit: audit type names; omitted/empty means all types. */
+  auditTypes?: string[];
   /**
    * @deprecated Use textEntryMode: 'replace'. Kept for compatibility with older local runner clients.
    */
@@ -206,6 +209,7 @@ export function isReadOnlyRunnerCommand(command: RunnerCommand['command']): bool
     command === 'querySelector' ||
     command === 'readText' ||
     command === 'alert' ||
+    command === 'accessibilityAudit' ||
     command === 'status' ||
     command === 'uptime'
   );

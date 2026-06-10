@@ -264,6 +264,10 @@ export function createAgentDeviceClient(
         };
       },
       diff: async (options) => await executeCommand('diff', options),
+      a11yLint: async (options = {}) => await executeCommand('a11y-lint', options),
+      voiceOver: async (options = {}) => await executeCommand('voiceover', options),
+      a11yAudit: async (options = {}) => await executeCommand('a11y-audit', options),
+      a11yReport: async (options = {}) => await executeCommand('a11y-report', options),
     },
     interactions: {
       click: async (options) => await executeCommand('click', options),

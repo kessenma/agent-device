@@ -103,6 +103,9 @@ function contextForRuntimeLaunchUrl(
   const context = contextFromFlags(logPath, flags, appBundleId, traceLogPath);
   delete context.launchConsole;
   delete context.launchArgs;
+  // Language flags only apply to the app launch itself, not the follow-up URL open.
+  delete context.language;
+  delete context.locale;
   return context;
 }
 

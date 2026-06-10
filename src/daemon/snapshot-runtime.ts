@@ -3,6 +3,17 @@ import type { CommandSessionRecord } from '../runtime.ts';
 import { createAgentDevice } from '../runtime.ts';
 import { isCommandSupportedOnDevice } from '../core/capabilities.ts';
 import { AppError } from '../utils/errors.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { lintAccessibility, type A11yLintSummary } from '../utils/accessibility-lint.ts';
+import {
+  composeAccessibilityReport,
+  renderAccessibilityReportText,
+  type A11yReport,
+  type A11yReportAudit,
+} from '../utils/accessibility-report.ts';
+import { buildVoiceOverReading } from '../utils/voiceover-order.ts';
+import { runIosRunnerCommand } from '../platforms/ios/runner-client.ts';
 import type { SnapshotDiffSummary } from '../utils/snapshot-diff.ts';
 import type { DaemonRequest, DaemonResponse, DaemonResponseData, SessionState } from './types.ts';
 import { SessionStore } from './session-store.ts';
@@ -81,18 +92,179 @@ export async function dispatchSnapshotDiffViaRuntime(params: {
   });
 }
 
+export async function dispatchAccessibilityLintViaRuntime(params: {
+  req: DaemonRequest;
+  sessionName: string;
+  logPath: string;
+  sessionStore: SessionStore;
+}): Promise<DaemonResponse> {
+  return await dispatchSnapshotRuntimeCommand({
+    ...params,
+    command: 'a11y-lint',
+    unsupportedMessage: 'a11y-lint is not supported on this device',
+    execute: async ({ runtime, sessionName, req, snapshotScope }) => {
+      // Reuse the existing snapshot capture, then lint its (enriched) nodes purely in TS.
+      const snapshot = await runtime.capture.snapshot({
+        session: sessionName,
+        interactiveOnly: req.flags?.snapshotInteractiveOnly,
+        depth: req.flags?.snapshotDepth,
+        scope: snapshotScope,
+      });
+      const { findings, summary } = lintAccessibility(snapshot.nodes);
+      return {
+        data: {
+          findings,
+          summary,
+          ...(snapshot.appName ? { appName: snapshot.appName } : {}),
+          ...(snapshot.appBundleId ? { appBundleId: snapshot.appBundleId } : {}),
+        },
+        record: { kind: 'a11y-lint', findings: summary.total, summary },
+      };
+    },
+  });
+}
+
+export async function dispatchVoiceOverPreviewViaRuntime(params: {
+  req: DaemonRequest;
+  sessionName: string;
+  logPath: string;
+  sessionStore: SessionStore;
+}): Promise<DaemonResponse> {
+  return await dispatchSnapshotRuntimeCommand({
+    ...params,
+    command: 'voiceover',
+    unsupportedMessage: 'voiceover is not supported on this device',
+    execute: async ({ runtime, sessionName, req, snapshotScope }) => {
+      // Reuse the existing snapshot capture, then compose utterances/order purely in TS.
+      const snapshot = await runtime.capture.snapshot({
+        session: sessionName,
+        interactiveOnly: req.flags?.snapshotInteractiveOnly,
+        depth: req.flags?.snapshotDepth,
+        scope: snapshotScope,
+      });
+      const { entries, divergences } = buildVoiceOverReading(snapshot.nodes);
+      return {
+        data: {
+          utterances: entries,
+          divergences,
+          approximation: true,
+          ...(snapshot.appName ? { appName: snapshot.appName } : {}),
+          ...(snapshot.appBundleId ? { appBundleId: snapshot.appBundleId } : {}),
+        },
+        record: {
+          kind: 'voiceover',
+          utterances: entries.length,
+          divergences: divergences.length,
+        },
+      };
+    },
+  });
+}
+
+export async function dispatchAccessibilityReportViaRuntime(params: {
+  req: DaemonRequest;
+  sessionName: string;
+  logPath: string;
+  sessionStore: SessionStore;
+}): Promise<DaemonResponse> {
+  return await dispatchSnapshotRuntimeCommand({
+    ...params,
+    command: 'a11y-report',
+    unsupportedMessage: 'a11y-report is not supported on this device',
+    execute: async ({ runtime, sessionName, req, snapshotScope, session, device }) => {
+      const snapshot = await runtime.capture.snapshot({
+        session: sessionName,
+        scope: snapshotScope,
+      });
+      const report = composeAccessibilityReport({
+        nodes: snapshot.nodes,
+        audit: await runReportAudit({ req, logPath: params.logPath, session, device }),
+        generatedAt: new Date().toISOString(),
+        appName: snapshot.appName,
+        appBundleId: snapshot.appBundleId,
+      });
+      const outPath = writeReportArtifacts(report, req);
+      return {
+        data: { ...report, ...(outPath ? { outPath } : {}) },
+        record: {
+          kind: 'a11y-report',
+          lintFindings: report.lint.summary.total,
+          auditSupported: report.audit.supported,
+          auditIssues: report.audit.issues?.length ?? 0,
+        },
+      };
+    },
+  });
+}
+
+// The audit half of the report is best-effort: off-iOS or below iOS 17 the report still carries
+// the lint + utterance sections, with the audit marked unsupported instead of failing the command.
+async function runReportAudit(params: {
+  req: DaemonRequest;
+  logPath: string;
+  session: SessionState | undefined;
+  device: SessionState['device'];
+}): Promise<A11yReportAudit> {
+  const { req, logPath, session, device } = params;
+  if (device.platform !== 'ios' || !session?.appBundleId) {
+    return {
+      supported: false,
+      message: "Apple's accessibility audit is iOS-only (XCUITest API).",
+    };
+  }
+  try {
+    const result = (await runIosRunnerCommand(
+      device,
+      { command: 'accessibilityAudit', appBundleId: session.appBundleId },
+      {
+        verbose: req.flags?.verbose,
+        logPath,
+        traceLogPath: session?.trace?.outPath,
+        requestId: req.meta?.requestId,
+      },
+    )) as { auditSupported?: boolean; auditIssues?: A11yReportAudit['issues']; message?: string };
+    if (result.auditSupported !== true) {
+      return {
+        supported: false,
+        message: result.message ?? 'accessibility audit requires iOS 17 or later',
+      };
+    }
+    return { supported: true, issues: result.auditIssues ?? [] };
+  } catch (error) {
+    return {
+      supported: false,
+      message: `accessibility audit failed: ${String((error as { message?: unknown })?.message ?? error)}`,
+    };
+  }
+}
+
+function writeReportArtifacts(report: A11yReport, req: DaemonRequest): string | undefined {
+  const out = req.flags?.out?.trim();
+  if (!out) return undefined;
+  const resolved = SessionStore.expandHome(out, req.meta?.cwd);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  fs.writeFileSync(resolved, `${JSON.stringify(report, null, 2)}\n`);
+  fs.writeFileSync(
+    `${resolved.replace(/\.json$/i, '')}.txt`,
+    `${renderAccessibilityReportText(report)}\n`,
+  );
+  return resolved;
+}
+
 type SnapshotRuntimeCommandParams = {
   req: DaemonRequest;
   sessionName: string;
   logPath: string;
   sessionStore: SessionStore;
-  command: 'snapshot' | 'diff';
+  command: 'snapshot' | 'diff' | 'a11y-lint' | 'voiceover' | 'a11y-report';
   unsupportedMessage: string;
   execute(params: {
     runtime: ReturnType<typeof createSnapshotRuntime>;
     sessionName: string;
     req: DaemonRequest;
     snapshotScope: string | undefined;
+    session: SessionState | undefined;
+    device: SessionState['device'];
   }): Promise<{ data: DaemonResponseData; record: SnapshotRuntimeRecord }>;
 };
 
@@ -103,6 +275,14 @@ type SnapshotRuntimeRecord =
       mode: 'snapshot';
       baselineInitialized: boolean;
       summary: SnapshotDiffSummary;
+    }
+  | { kind: 'a11y-lint'; findings: number; summary: A11yLintSummary }
+  | { kind: 'voiceover'; utterances: number; divergences: number }
+  | {
+      kind: 'a11y-report';
+      lintFindings: number;
+      auditSupported: boolean;
+      auditIssues: number;
     };
 
 async function dispatchSnapshotRuntimeCommand(
@@ -135,6 +315,8 @@ async function dispatchSnapshotRuntimeCommand(
         sessionName,
         req,
         snapshotScope: resolvedScope.scope,
+        session,
+        device,
       });
     } catch (error) {
       const timeoutResponse = await maybeBuildAndroidSnapshotTimeoutFailure({
@@ -161,7 +343,7 @@ async function dispatchSnapshotRuntimeCommand(
 }
 
 function requireIosAppSessionForSnapshot(
-  command: 'snapshot' | 'diff',
+  command: 'snapshot' | 'diff' | 'a11y-lint' | 'voiceover' | 'a11y-report',
   session: SessionState | undefined,
   device: SessionState['device'],
 ): DaemonResponse | null {
@@ -327,6 +509,19 @@ function assertSnapshotSessionRecord(
 function toRecordedSnapshotRuntimeResult(record: SnapshotRuntimeRecord): Record<string, unknown> {
   if (record.kind === 'snapshot') {
     return { nodes: record.nodes, truncated: record.truncated };
+  }
+  if (record.kind === 'a11y-lint') {
+    return { findings: record.findings, summary: record.summary };
+  }
+  if (record.kind === 'voiceover') {
+    return { utterances: record.utterances, divergences: record.divergences };
+  }
+  if (record.kind === 'a11y-report') {
+    return {
+      lintFindings: record.lintFindings,
+      auditSupported: record.auditSupported,
+      auditIssues: record.auditIssues,
+    };
   }
   return {
     mode: record.mode,

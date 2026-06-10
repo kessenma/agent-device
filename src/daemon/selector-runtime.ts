@@ -29,7 +29,7 @@ import { parseFindArgs, type FindAction } from '../utils/finders.ts';
 import { splitIsSelectorArgs } from './selectors.ts';
 import { refSnapshotFlagGuardResponse } from './handlers/interaction-flags.ts';
 import type { IsCommandOptions } from '../commands/selector-read.ts';
-import { evaluateIsPredicate, isSupportedPredicate } from './is-predicates.ts';
+import { evaluateIsPredicate, isSupportedPredicate, isValuePredicate } from './is-predicates.ts';
 import type { ContextFromFlags } from './handlers/interaction-common.ts';
 import { setSessionSnapshot } from './session-snapshot.ts';
 import { getActiveAndroidSnapshotFreshness } from './android-snapshot-freshness.ts';
@@ -186,16 +186,16 @@ export async function dispatchIsViaRuntime(
   if (!isSupportedPredicate(predicate)) {
     return errorResponse(
       'INVALID_ARGS',
-      'is requires predicate: visible|hidden|exists|editable|selected|text',
+      'is requires predicate: visible|hidden|exists|editable|selected|text|accessible|labeled',
     );
   }
   const { split } = splitIsSelectorArgs(req.positionals ?? []);
   if (!split) return errorResponse('INVALID_ARGS', 'is requires a selector expression');
   const expectedText = split.rest.join(' ').trim();
-  if (predicate === 'text' && !expectedText) {
-    return errorResponse('INVALID_ARGS', 'is text requires expected text value');
+  if (isValuePredicate(predicate) && !expectedText) {
+    return errorResponse('INVALID_ARGS', `is ${predicate} requires an expected value`);
   }
-  if (predicate !== 'text' && split.rest.length > 0) {
+  if (!isValuePredicate(predicate) && split.rest.length > 0) {
     return errorResponse('INVALID_ARGS', `is ${predicate} does not accept trailing values`);
   }
   const directResponse = await dispatchDirectIosSelectorIs(
@@ -305,7 +305,9 @@ async function dispatchDirectIosSelectorIs(
   selectorExpression: string,
   expectedText: string,
 ): Promise<DaemonResponse | null> {
-  if (predicate === 'hidden') return null;
+  // `accessible`/`labeled` read enrichment fields (isAccessibilityElement) that the lightweight
+  // direct selector query does not carry — route them through the full enriched snapshot.
+  if (predicate === 'hidden' || predicate === 'accessible' || predicate === 'labeled') return null;
   const directQuery = await resolveDirectIosSelectorQuery(params, selectorExpression);
   if (isDirectIosSelectorErrorResult(directQuery)) return directQuery.response;
   if (!directQuery?.result.found || !directQuery.result.node) return null;

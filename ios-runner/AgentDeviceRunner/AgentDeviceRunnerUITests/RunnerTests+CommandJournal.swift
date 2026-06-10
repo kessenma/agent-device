@@ -141,7 +141,8 @@ final class RunnerCommandJournal {
 
   private func shouldRetainResponseJson(command: Command) -> Bool {
     switch command.command {
-    case .snapshot, .screenshot:
+    // Audit responses can carry a large issue list — treat like snapshot and skip retention.
+    case .snapshot, .screenshot, .accessibilityAudit:
       return false
     case .tap, .mouseClick, .tapSeries, .longPress, .interactionFrame, .drag, .dragSeries,
          .remotePress, .type, .swipe, .findText, .querySelector, .readText, .back, .backInApp,
@@ -282,7 +283,10 @@ extension RunnerTests {
       depth: 0,
       parentIndex: nil,
       hiddenContentAbove: nil,
-      hiddenContentBelow: nil
+      hiddenContentBelow: nil,
+      hint: nil,
+      traits: nil,
+      isAccessibilityElement: nil
     )
   }
 

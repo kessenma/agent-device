@@ -12,6 +12,11 @@ const COMMAND_DESCRIPTIONS = {
   push: 'Deliver a push payload.',
   'trigger-app-event': 'Trigger an app-defined event.',
   snapshot: 'Capture an accessibility snapshot.',
+  'a11y-lint': 'Lint the accessibility tree for common issues (missing labels, small tap targets).',
+  voiceover:
+    'Preview the VoiceOver reading order and spoken utterances (computed approximation, not live TTS).',
+  'a11y-audit': "Run Apple's built-in accessibility audit (contrast, hit region, labels; iOS 17+).",
+  'a11y-report': 'Combined accessibility report: Apple audit + static lint + VoiceOver preview.',
   screenshot: 'Capture a screenshot.',
   diff: 'Diff accessibility snapshots.',
   wait: 'Wait for duration, text, ref, or selector.',

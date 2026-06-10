@@ -227,7 +227,10 @@ extension RunnerTests {
       depth: 0,
       parentIndex: nil,
       hiddenContentAbove: nil,
-      hiddenContentBelow: nil
+      hiddenContentBelow: nil,
+      hint: nil,
+      traits: nil,
+      isAccessibilityElement: nil
     )
     return Response(
       ok: true,

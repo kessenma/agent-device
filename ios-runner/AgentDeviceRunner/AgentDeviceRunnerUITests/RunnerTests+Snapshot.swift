@@ -42,6 +42,9 @@ extension RunnerTests {
     let focused: Bool
     let selected: Bool
     let visible: Bool
+    let hint: String?
+    let traits: Int?
+    let isAccessibilityElement: Bool?
   }
 
   private enum SnapshotTraversalCapture {
@@ -373,7 +376,10 @@ extension RunnerTests {
           depth: 1,
           parentIndex: 0,
           hiddenContentAbove: nil,
-          hiddenContentBelow: nil
+          hiddenContentBelow: nil,
+          hint: candidate.hint,
+          traits: candidate.traits,
+          isAccessibilityElement: candidate.isAccessibilityElement
         )
       )
     }
@@ -569,7 +575,10 @@ extension RunnerTests {
       depth: 0,
       parentIndex: nil,
       hiddenContentAbove: nil,
-      hiddenContentBelow: nil
+      hiddenContentBelow: nil,
+      hint: nil,
+      traits: nil,
+      isAccessibilityElement: nil
     )
   }
 
@@ -744,7 +753,10 @@ extension RunnerTests {
       hittable: computedSnapshotHittable(snapshot, viewport: context.viewport, laterNodes: laterNodes),
       focused: snapshotHasFocus(snapshot),
       selected: snapshotIsSelected(snapshot),
-      visible: isVisibleInViewport(snapshot.frame, context.viewport)
+      visible: isVisibleInViewport(snapshot.frame, context.viewport),
+      hint: snapshotHint(snapshot),
+      traits: snapshotTraitsRaw(snapshot),
+      isAccessibilityElement: snapshotIsAccessibilityElement(snapshot)
     )
   }
 
@@ -769,7 +781,10 @@ extension RunnerTests {
       depth: depth,
       parentIndex: parentIndex,
       hiddenContentAbove: nil,
-      hiddenContentBelow: nil
+      hiddenContentBelow: nil,
+      hint: evaluation.hint,
+      traits: evaluation.traits,
+      isAccessibilityElement: evaluation.isAccessibilityElement
     )
   }
 
@@ -937,7 +952,10 @@ extension RunnerTests {
         depth: node.depth,
         parentIndex: node.parentIndex,
         hiddenContentAbove: hiddenContentAbove,
-        hiddenContentBelow: hiddenContentBelow
+        hiddenContentBelow: hiddenContentBelow,
+        hint: node.hint,
+        traits: node.traits,
+        isAccessibilityElement: node.isAccessibilityElement
       )
     }
   }
@@ -1001,7 +1019,10 @@ extension RunnerTests {
         depth: depth,
         parentIndex: parentIndex,
         hiddenContentAbove: nil,
-        hiddenContentBelow: nil
+        hiddenContentBelow: nil,
+        hint: node.hint,
+        traits: node.traits,
+        isAccessibilityElement: node.isAccessibilityElement
       )
     }
   }
@@ -1053,7 +1074,12 @@ extension RunnerTests {
         depth: 0,
         parentIndex: nil,
         hiddenContentAbove: nil,
-        hiddenContentBelow: nil
+        hiddenContentBelow: nil,
+        // Collapsed-tab fallback builds from an XCUIElement, not a snapshot; a11y enrichment is
+        // best-effort and intentionally omitted here.
+        hint: nil,
+        traits: nil,
+        isAccessibilityElement: nil
       )
     })
     if let exceptionMessage {
@@ -1074,6 +1100,46 @@ extension RunnerTests {
       }
     })
     return focused
+  }
+
+  // MARK: - Accessibility enrichment (KVC, feature-detected)
+  //
+  // `XCUIElementSnapshot` does not publicly expose hint/traits/isAccessibilityElement, but the
+  // underlying snapshot object answers these via KVC — the same private-attribute mechanism the
+  // runner already uses for `hasFocus` above. Every read is wrapped so an unknown key (which throws
+  // NSUnknownKeyException) degrades to nil instead of crashing, and so the keys can quietly shift
+  // across iOS versions. `traits` is returned as the raw UIAccessibilityTraits bitmask and decoded
+  // to names in the TypeScript layer, where it is unit-testable without a device.
+
+  private func snapshotHint(_ snapshot: XCUIElementSnapshot) -> String? {
+    var hint: String? = nil
+    _ = RunnerObjCExceptionCatcher.catchException({
+      if let value = (snapshot as! NSObject).value(forKey: "accessibilityHint") as? String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        hint = trimmed.isEmpty ? nil : trimmed
+      }
+    })
+    return hint
+  }
+
+  private func snapshotTraitsRaw(_ snapshot: XCUIElementSnapshot) -> Int? {
+    var traits: Int? = nil
+    _ = RunnerObjCExceptionCatcher.catchException({
+      if let number = (snapshot as! NSObject).value(forKey: "traits") as? NSNumber {
+        traits = Int(truncatingIfNeeded: number.uint64Value)
+      }
+    })
+    return traits
+  }
+
+  private func snapshotIsAccessibilityElement(_ snapshot: XCUIElementSnapshot) -> Bool? {
+    var flag: Bool? = nil
+    _ = RunnerObjCExceptionCatcher.catchException({
+      if let value = (snapshot as! NSObject).value(forKey: "isAccessibilityElement") as? Bool {
+        flag = value
+      }
+    })
+    return flag
   }
 
   private func snapshotIsSelected(_ snapshot: XCUIElementSnapshot) -> Bool {
@@ -1219,7 +1285,10 @@ extension RunnerTests {
         depth: 1,
         parentIndex: parentIndex,
         hiddenContentAbove: nil,
-        hiddenContentBelow: nil
+        hiddenContentBelow: nil,
+        hint: nil,
+        traits: nil,
+        isAccessibilityElement: nil
       )
     })
     if let exceptionMessage {

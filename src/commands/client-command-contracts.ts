@@ -44,6 +44,16 @@ export const clientCommandDefinitions = [
     client.capture.screenshot(input),
   ),
   defineExecutableCommand(metadata('diff'), (client, input) => client.capture.diff(input)),
+  defineExecutableCommand(metadata('a11y-lint'), (client, input) => client.capture.a11yLint(input)),
+  defineExecutableCommand(metadata('voiceover'), (client, input) =>
+    client.capture.voiceOver(input),
+  ),
+  defineExecutableCommand(metadata('a11y-audit'), (client, input) =>
+    client.capture.a11yAudit(input),
+  ),
+  defineExecutableCommand(metadata('a11y-report'), (client, input) =>
+    client.capture.a11yReport(input),
+  ),
   defineExecutableCommand(metadata('wait'), (client, input) =>
     client.command.wait(waitInputToOptions(input)),
   ),

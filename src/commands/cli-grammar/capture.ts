@@ -42,6 +42,27 @@ export const captureCliReaders = {
     forceFull: flags.snapshotForceFull,
     timeoutMs: flags.timeoutMs,
   }),
+  'a11y-lint': (_positionals, flags) => ({
+    ...commonInputFromFlags(flags),
+    interactiveOnly: flags.snapshotInteractiveOnly,
+    depth: flags.snapshotDepth,
+    scope: flags.snapshotScope,
+  }),
+  voiceover: (_positionals, flags) => ({
+    ...commonInputFromFlags(flags),
+    interactiveOnly: flags.snapshotInteractiveOnly,
+    depth: flags.snapshotDepth,
+    scope: flags.snapshotScope,
+  }),
+  'a11y-audit': (positionals, flags) => ({
+    ...commonInputFromFlags(flags),
+    ...(positionals.length > 0 ? { types: positionals } : {}),
+  }),
+  'a11y-report': (_positionals, flags) => ({
+    ...commonInputFromFlags(flags),
+    out: flags.out,
+    scope: flags.snapshotScope,
+  }),
   screenshot: (positionals, flags) => ({
     ...commonInputFromFlags(flags),
     path: positionals[0] ?? flags.out,
@@ -72,6 +93,12 @@ export const captureCliReaders = {
 
 export const captureDaemonWriters = {
   snapshot: direct(PUBLIC_COMMANDS.snapshot),
+  'a11y-lint': direct(PUBLIC_COMMANDS.accessibilityLint),
+  voiceover: direct(PUBLIC_COMMANDS.voiceOver),
+  'a11y-audit': direct(PUBLIC_COMMANDS.accessibilityAudit, (input) =>
+    Array.isArray(input.types) ? input.types.map(String) : [],
+  ),
+  'a11y-report': direct(PUBLIC_COMMANDS.accessibilityReport),
   screenshot: (input) =>
     request(PUBLIC_COMMANDS.screenshot, optionalString(input.path), {
       ...input,
@@ -216,6 +243,12 @@ function readSettingsOptionsFromPositionals(
   if (setting === 'appearance' && isOneOf(state, APPEARANCE_STATES)) {
     return { ...base, setting, state };
   }
+  if (setting === 'content-size' && isOneOf(state, CONTENT_SIZE_STATES)) {
+    return { ...base, setting, state };
+  }
+  if (setting === 'language' && state) {
+    return { ...base, setting, state, locale: positionals[2] };
+  }
   if (isOneOf(setting, BIOMETRIC_SETTINGS) && isOneOf(state, BIOMETRIC_STATES)) {
     return { ...base, setting, state };
   }
@@ -241,6 +274,9 @@ function readSettingsOptionsFromPositionals(
 function settingsPositionals(input: SettingsUpdateOptions): string[] {
   if (input.setting === 'clear-app-state') {
     return [input.setting, ...optionalString(input.app)];
+  }
+  if (input.setting === 'language') {
+    return [input.setting, input.state, ...optionalString(input.locale)];
   }
   if (input.setting === 'location' && input.state === 'set') {
     return [input.setting, input.state, String(input.latitude), String(input.longitude)];
@@ -271,11 +307,37 @@ type BiometricSetting = Extract<
 type BiometricState = Extract<SettingsUpdateOptions, { setting: 'faceid' | 'touchid' }>['state'];
 type FingerprintState = Extract<SettingsUpdateOptions, { setting: 'fingerprint' }>['state'];
 type AppearanceState = Extract<SettingsUpdateOptions, { setting: 'appearance' }>['state'];
+type ContentSizeState = Extract<SettingsUpdateOptions, { setting: 'content-size' }>['state'];
 type PermissionState = Extract<SettingsUpdateOptions, { setting: 'permission' }>['state'];
 
-const ON_OFF_SETTINGS = setOf<OnOffSetting>('wifi', 'airplane', 'location', 'animations');
+const ON_OFF_SETTINGS = setOf<OnOffSetting>(
+  'wifi',
+  'airplane',
+  'location',
+  'animations',
+  'increase-contrast',
+  'reduce-motion',
+  'reduce-transparency',
+  'bold-text',
+);
 const ON_OFF_STATES = setOf<OnOffState>('on', 'off');
 const APPEARANCE_STATES = setOf<AppearanceState>('light', 'dark', 'toggle');
+const CONTENT_SIZE_STATES = setOf<ContentSizeState>(
+  'extra-small',
+  'small',
+  'medium',
+  'large',
+  'extra-large',
+  'extra-extra-large',
+  'extra-extra-extra-large',
+  'accessibility-medium',
+  'accessibility-large',
+  'accessibility-extra-large',
+  'accessibility-extra-extra-large',
+  'accessibility-extra-extra-extra-large',
+  'increment',
+  'decrement',
+);
 const BIOMETRIC_SETTINGS = setOf<BiometricSetting>('faceid', 'touchid');
 const BIOMETRIC_STATES = setOf<BiometricState>('match', 'nonmatch', 'enroll', 'unenroll');
 const FINGERPRINT_STATES = setOf<FingerprintState>('match', 'nonmatch');

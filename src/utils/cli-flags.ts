@@ -82,6 +82,8 @@ export type CliFlags = RemoteConfigMetroOptions &
     activity?: string;
     launchConsole?: string;
     launchArgs?: string[];
+    language?: string;
+    locale?: string;
     header?: string[];
     githubActionsArtifact?: string;
     installSource?: DaemonInstallSource;
@@ -521,6 +523,22 @@ const FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     usageLabel: '--launch-args <arg>',
     usageDescription:
       'open: repeatable launch argument forwarded verbatim to the platform launch command (iOS app process args; Android adb shell am start args). Linux and macOS reject the flag.',
+  },
+  {
+    key: 'language',
+    names: ['--language'],
+    type: 'string',
+    usageLabel: '--language <code>',
+    usageDescription:
+      'open: launch the iOS app in this language (synthesizes -AppleLanguages launch args; iOS only)',
+  },
+  {
+    key: 'locale',
+    names: ['--locale'],
+    type: 'string',
+    usageLabel: '--locale <id>',
+    usageDescription:
+      'open: launch the iOS app with this locale, e.g. es_ES (synthesizes -AppleLocale; iOS only)',
   },
   {
     key: 'header',

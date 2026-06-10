@@ -29,7 +29,10 @@ export const selectorDaemonWriters = {
 } satisfies Record<string, DaemonWriter>;
 
 function isPositionals(input: IsOptions): string[] {
-  return [input.predicate, input.selector, ...(input.predicate === 'text' ? [input.value] : [])];
+  if (input.predicate === 'text' || input.predicate === 'labeled') {
+    return [input.predicate, input.selector, input.value];
+  }
+  return [input.predicate, input.selector];
 }
 
 // fallow-ignore-next-line complexity
@@ -109,9 +112,9 @@ function readIsOptionsFromPositionals(positionals: string[], flags: CliFlags): I
   };
   const predicate = positionals[0];
   const split = splitRequiredSelector(positionals.slice(1), {
-    preferTrailingValue: predicate === 'text',
+    preferTrailingValue: predicate === 'text' || predicate === 'labeled',
   });
-  if (predicate === 'text') {
+  if (predicate === 'text' || predicate === 'labeled') {
     return { ...base, predicate, selector: split.selectorExpression, value: split.rest.join(' ') };
   }
   if (
@@ -119,13 +122,14 @@ function readIsOptionsFromPositionals(positionals: string[], flags: CliFlags): I
     predicate === 'hidden' ||
     predicate === 'exists' ||
     predicate === 'editable' ||
-    predicate === 'selected'
+    predicate === 'selected' ||
+    predicate === 'accessible'
   ) {
     return { ...base, predicate, selector: split.selectorExpression };
   }
   throw new AppError(
     'INVALID_ARGS',
-    'is requires predicate: visible|hidden|exists|editable|selected|text',
+    'is requires predicate: visible|hidden|exists|editable|selected|text|accessible|labeled',
   );
 }
 

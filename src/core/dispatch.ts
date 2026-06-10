@@ -166,6 +166,34 @@ async function dispatchKnownCommand(
 // Command handlers
 // ---------------------------------------------------------------------------
 
+/**
+ * Synthesize `-AppleLanguages "(<code>)"` / `-AppleLocale <id>` launch arguments from the
+ * `--language` / `--locale` convenience flags. Per-app locale override is an iOS launch-argument
+ * mechanism, so other platforms reject the flags with a clear error instead of silently ignoring
+ * them. When only `--language` is given, the locale defaults to the language code.
+ */
+function resolveOpenLaunchArgs(
+  device: DeviceInfo,
+  context: DispatchContext | undefined,
+): string[] | undefined {
+  const language = context?.language?.trim();
+  const locale = context?.locale?.trim();
+  if (!language && !locale) return context?.launchArgs;
+  if (device.platform !== 'ios') {
+    throw new AppError(
+      'UNSUPPORTED_OPERATION',
+      '--language/--locale synthesize iOS -AppleLanguages/-AppleLocale launch arguments and are supported on iOS only. Use settings or platform tooling to change the language elsewhere.',
+    );
+  }
+  const synthesized = [...(context?.launchArgs ?? [])];
+  if (language) {
+    synthesized.push('-AppleLanguages', `(${language})`, '-AppleLocale', locale ?? language);
+  } else if (locale) {
+    synthesized.push('-AppleLocale', locale);
+  }
+  return synthesized;
+}
+
 // fallow-ignore-next-line complexity
 async function handleOpenCommand(
   device: DeviceInfo,
@@ -176,13 +204,16 @@ async function handleOpenCommand(
   const app = positionals[0];
   const url = positionals[1];
   const launchConsole = context?.launchConsole;
-  const launchArgs = context?.launchArgs;
+  const launchArgs = resolveOpenLaunchArgs(device, context);
   if (positionals.length > 2) {
     throw new AppError('INVALID_ARGS', 'open accepts at most two arguments: <app|url> [url]');
   }
   if (!app) {
     if (launchConsole) {
       throw new AppError('INVALID_ARGS', '--launch-console requires an app target');
+    }
+    if (context?.language || context?.locale) {
+      throw new AppError('INVALID_ARGS', '--language/--locale require an app target');
     }
     if (launchArgs && launchArgs.length > 0) {
       throw new AppError('INVALID_ARGS', '--launch-args requires an app target');
@@ -450,7 +481,8 @@ async function handleSettingsCommand(
     throw new AppError('INVALID_ARGS', 'settings requires setting state');
   }
   const isLocationSet = setting === 'location' && state === 'set';
-  const usesPayloadAppBundleSlot = setting === 'permission' || isLocationSet;
+  const usesPayloadAppBundleSlot =
+    setting === 'permission' || setting === 'language' || isLocationSet;
   const appBundleId =
     (usesPayloadAppBundleSlot ? positionals[4] : positionals[2]) ?? context?.appBundleId;
   const settingOptions =
@@ -459,12 +491,14 @@ async function handleSettingsCommand(
           permissionTarget: target,
           permissionMode: mode,
         }
-      : isLocationSet
-        ? {
-            latitude: readLocationCoordinate(target, 'latitude'),
-            longitude: readLocationCoordinate(mode, 'longitude'),
-          }
-        : undefined;
+      : setting === 'language'
+        ? { locale: target || undefined }
+        : isLocationSet
+          ? {
+              latitude: readLocationCoordinate(target, 'latitude'),
+              longitude: readLocationCoordinate(mode, 'longitude'),
+            }
+          : undefined;
   const diagnosticPayload = isLocationSet
     ? { setting, state, latitude: target, longitude: mode, platform: device.platform }
     : setting === 'permission'

@@ -1,3 +1,4 @@
+import { decodeAccessibilityTraits } from './accessibility-traits.ts';
 import { isSystemScrollIndicatorLabel } from './scroll-indicator.ts';
 import type { SnapshotNode } from './snapshot.ts';
 import { buildTextPreview, describeTextSurface, trimText } from './text-surface.ts';
@@ -204,12 +205,23 @@ function buildLineMetadata(
   if (node.focused === true) metadata.push('focused');
   if (isEditableRole(type)) metadata.push('editable');
   if (looksScrollable(node, type)) metadata.push('scrollable');
+  metadata.push(...buildAccessibilityMetadata(node));
   if (!textSurface.shouldSummarize) {
     return uniqueMetadata(metadata);
   }
   metadata.push(`preview:"${escapePreviewText(buildTextPreview(textSurface.text))}"`);
   metadata.push('truncated');
   return uniqueMetadata(metadata);
+}
+
+function buildAccessibilityMetadata(node: SnapshotNode): string[] {
+  const metadata: string[] = [];
+  const traitNames = decodeAccessibilityTraits(node.traits);
+  if (traitNames.length > 0) metadata.push(`traits: ${traitNames.join(',')}`);
+  const hint = node.hint?.trim();
+  if (hint) metadata.push(`hint: "${escapePreviewText(hint)}"`);
+  if (node.isAccessibilityElement === false) metadata.push('not-a11y');
+  return metadata;
 }
 
 function semanticSurfaceLabel(node: SnapshotNode, type: string, text: string): string {

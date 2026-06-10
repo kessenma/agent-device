@@ -25,6 +25,8 @@ export function contextFromFlags(
     activity: flags?.activity,
     launchConsole: flags?.launchConsole,
     launchArgs: flags?.launchArgs,
+    language: flags?.language,
+    locale: flags?.locale,
     clearAppState: flags?.clearAppState,
     verbose: flags?.verbose,
     logPath,

@@ -191,6 +191,10 @@ export type AppOpenOptions = AgentDeviceRequestOverrides &
     activity?: string;
     launchConsole?: string;
     launchArgs?: string[];
+    /** iOS only: launch the app in this language (synthesizes -AppleLanguages launch args). */
+    language?: string;
+    /** iOS only: launch the app with this locale, e.g. es_ES (synthesizes -AppleLocale). */
+    locale?: string;
     relaunch?: boolean;
     saveScript?: boolean | string;
     noRecord?: boolean;
@@ -338,6 +342,28 @@ export type CaptureSnapshotResult = {
   unchanged?: SnapshotUnchanged;
   identifiers: AgentDeviceIdentifiers;
 };
+
+export type A11yLintOptions = AgentDeviceRequestOverrides &
+  AgentDeviceSelectionOptions & {
+    interactiveOnly?: boolean;
+    depth?: number;
+    scope?: string;
+  };
+
+export type VoiceOverPreviewOptions = A11yLintOptions;
+
+export type A11yAuditOptions = AgentDeviceRequestOverrides &
+  AgentDeviceSelectionOptions & {
+    /** Audit types to run (contrast, hit-region, …); omitted means all types. */
+    types?: string[];
+  };
+
+export type A11yReportOptions = AgentDeviceRequestOverrides &
+  AgentDeviceSelectionOptions & {
+    /** Write the report (JSON + sibling .txt) to this path. */
+    out?: string;
+    scope?: string;
+  };
 
 export type CaptureScreenshotOptions = AgentDeviceRequestOverrides & {
   path?: string;
@@ -671,14 +697,14 @@ export type GetOptions = ClientCommandBaseOptions &
 
 type IsTextPredicateOptions = ClientCommandBaseOptions &
   SelectorSnapshotCommandOptions & {
-    predicate: 'text';
+    predicate: 'text' | 'labeled';
     selector: string;
     value: string;
   };
 
 type IsStatePredicateOptions = ClientCommandBaseOptions &
   SelectorSnapshotCommandOptions & {
-    predicate: 'visible' | 'hidden' | 'exists' | 'editable' | 'selected';
+    predicate: 'visible' | 'hidden' | 'exists' | 'editable' | 'selected' | 'accessible';
     selector: string;
     value?: never;
   };
@@ -827,7 +853,40 @@ export type SettingsUpdateOptions =
       state: 'grant' | 'deny' | 'reset';
       permission: PermissionTarget;
       mode?: 'full' | 'limited';
+    })
+  | (ClientCommandBaseOptions & {
+      // iOS-simulator accessibility conditions (Phase 4 of the accessibility suite).
+      setting: 'increase-contrast' | 'reduce-motion' | 'reduce-transparency' | 'bold-text';
+      state: 'on' | 'off';
+    })
+  | (ClientCommandBaseOptions & {
+      setting: 'content-size';
+      state: IosContentSizeCategory;
+    })
+  | (ClientCommandBaseOptions & {
+      /** System-wide simulator language; reboots the simulator (iOS only). */
+      setting: 'language';
+      /** BCP-47 language code, e.g. "es" or "pt-BR". */
+      state: string;
+      /** Optional locale identifier, e.g. "es_ES". */
+      locale?: string;
     });
+
+export type IosContentSizeCategory =
+  | 'extra-small'
+  | 'small'
+  | 'medium'
+  | 'large'
+  | 'extra-large'
+  | 'extra-extra-large'
+  | 'extra-extra-extra-large'
+  | 'accessibility-medium'
+  | 'accessibility-large'
+  | 'accessibility-extra-large'
+  | 'accessibility-extra-extra-large'
+  | 'accessibility-extra-extra-extra-large'
+  | 'increment'
+  | 'decrement';
 
 type CommandExecutionOptions = Partial<ScreenshotRequestFlags> & {
   positionals?: string[];
@@ -882,6 +941,8 @@ export type InternalRequestOptions = AgentDeviceClientConfig &
     activity?: string;
     launchConsole?: string;
     launchArgs?: string[];
+    language?: string;
+    locale?: string;
     relaunch?: boolean;
     shutdown?: boolean;
     saveScript?: boolean | string;
@@ -943,6 +1004,10 @@ export type AgentDeviceClient = {
     snapshot: (options?: CaptureSnapshotOptions) => Promise<CaptureSnapshotResult>;
     screenshot: (options?: CaptureScreenshotOptions) => Promise<CaptureScreenshotResult>;
     diff: (options: CaptureDiffOptions) => Promise<CommandRequestResult>;
+    a11yLint: (options?: A11yLintOptions) => Promise<CommandRequestResult>;
+    voiceOver: (options?: VoiceOverPreviewOptions) => Promise<CommandRequestResult>;
+    a11yAudit: (options?: A11yAuditOptions) => Promise<CommandRequestResult>;
+    a11yReport: (options?: A11yReportOptions) => Promise<CommandRequestResult>;
   };
   interactions: {
     click: (options: ClickOptions) => Promise<CommandRequestResult>;

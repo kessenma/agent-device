@@ -1,4 +1,7 @@
 export const PUBLIC_COMMANDS = {
+  accessibilityAudit: 'a11y-audit',
+  accessibilityLint: 'a11y-lint',
+  accessibilityReport: 'a11y-report',
   alert: 'alert',
   appState: 'appstate',
   appSwitcher: 'app-switcher',
@@ -43,6 +46,7 @@ export const PUBLIC_COMMANDS = {
   trace: 'trace',
   triggerAppEvent: 'trigger-app-event',
   type: 'type',
+  voiceOver: 'voiceover',
   wait: 'wait',
 } as const;
 

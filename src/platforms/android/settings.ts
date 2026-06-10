@@ -156,6 +156,16 @@ export async function setAndroidSetting(
       await runAndroidAdb(device, ['shell', 'pm', pmAction, appPackage, target.value]);
       return;
     }
+    case 'content-size':
+    case 'increase-contrast':
+    case 'reduce-motion':
+    case 'reduce-transparency':
+    case 'bold-text':
+    case 'language':
+      throw new AppError(
+        'UNSUPPORTED_OPERATION',
+        `settings ${normalized} is currently supported on iOS simulators only.`,
+      );
     default:
       throw new AppError('INVALID_ARGS', `Unsupported setting: ${setting}`);
   }

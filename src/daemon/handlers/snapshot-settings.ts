@@ -18,6 +18,7 @@ type ParsedSettingsArgs = {
   permissionTarget?: string;
   latitude?: string;
   longitude?: string;
+  locale?: string;
 };
 
 type HandleSettingsCommandParams = {
@@ -62,6 +63,8 @@ export function parseSettingsArgs(
       permissionTarget,
       latitude: req.positionals?.[2],
       longitude: req.positionals?.[3],
+      // Language/locale identifiers are case-sensitive-ish conventions (es_ES), so take them raw.
+      locale: setting === 'language' ? req.positionals?.[2] : undefined,
     },
   };
 }
@@ -100,7 +103,9 @@ export async function handleSettingsCommand(
         ? [setting, state, permissionTarget ?? '', req.positionals?.[3] ?? '', appBundleId ?? '']
         : setting === 'location' && state === 'set'
           ? [setting, state, latitude ?? '', longitude ?? '', appBundleId ?? '']
-          : [setting, state, appBundleId ?? ''];
+          : setting === 'language'
+            ? [setting, state, parsed.locale ?? '', '', appBundleId ?? '']
+            : [setting, state, appBundleId ?? ''];
   const data = await dispatchCommand(device, 'settings', positionals, req.flags?.out, {
     ...contextFromFlags(logPath, req.flags, appBundleId, session?.trace?.outPath),
   });

@@ -2,8 +2,15 @@ import type { DaemonRequest, DaemonResponse } from '../types.ts';
 import { SessionStore } from '../session-store.ts';
 import { errorResponse } from './response.ts';
 import { handleAlertCommand } from './snapshot-alert.ts';
+import { handleAccessibilityAuditCommand } from './snapshot-audit.ts';
 import { handleSettingsCommand, parseSettingsArgs } from './snapshot-settings.ts';
-import { dispatchSnapshotDiffViaRuntime, dispatchSnapshotViaRuntime } from '../snapshot-runtime.ts';
+import {
+  dispatchAccessibilityLintViaRuntime,
+  dispatchAccessibilityReportViaRuntime,
+  dispatchSnapshotDiffViaRuntime,
+  dispatchSnapshotViaRuntime,
+  dispatchVoiceOverPreviewViaRuntime,
+} from '../snapshot-runtime.ts';
 import { dispatchWaitViaRuntime } from '../selector-runtime.ts';
 import { resolveSessionDevice, withSessionlessRunnerCleanup } from './snapshot-session.ts';
 
@@ -24,6 +31,27 @@ const SNAPSHOT_COMMAND_HANDLER_IMPLS = {
       logPath,
       sessionStore,
     }),
+  'a11y-lint': async ({ req, sessionName, logPath, sessionStore }) =>
+    await dispatchAccessibilityLintViaRuntime({
+      req,
+      sessionName,
+      logPath,
+      sessionStore,
+    }),
+  voiceover: async ({ req, sessionName, logPath, sessionStore }) =>
+    await dispatchVoiceOverPreviewViaRuntime({
+      req,
+      sessionName,
+      logPath,
+      sessionStore,
+    }),
+  'a11y-report': async ({ req, sessionName, logPath, sessionStore }) =>
+    await dispatchAccessibilityReportViaRuntime({
+      req,
+      sessionName,
+      logPath,
+      sessionStore,
+    }),
   diff: async ({ req, sessionName, logPath, sessionStore }) => {
     if (req.positionals?.[0] !== 'snapshot') {
       return errorResponse('INVALID_ARGS', 'diff currently supports only: diff snapshot');
@@ -36,6 +64,18 @@ const SNAPSHOT_COMMAND_HANDLER_IMPLS = {
     const { session, device } = await resolveSessionDevice(sessionStore, sessionName, req.flags);
     return await withSessionlessRunnerCleanup(session, device, async () => {
       return await handleAlertCommand({
+        req,
+        logPath,
+        sessionStore,
+        session,
+        device,
+      });
+    });
+  },
+  'a11y-audit': async ({ req, sessionName, logPath, sessionStore }) => {
+    const { session, device } = await resolveSessionDevice(sessionStore, sessionName, req.flags);
+    return await withSessionlessRunnerCleanup(session, device, async () => {
+      return await handleAccessibilityAuditCommand({
         req,
         logPath,
         sessionStore,

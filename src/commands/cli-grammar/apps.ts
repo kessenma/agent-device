@@ -42,6 +42,8 @@ export const appCliReaders = {
     activity: flags.activity,
     launchConsole: flags.launchConsole,
     launchArgs: flags.launchArgs,
+    language: flags.language,
+    locale: flags.locale,
     relaunch: flags.relaunch,
     saveScript: flags.saveScript,
     noRecord: flags.noRecord,

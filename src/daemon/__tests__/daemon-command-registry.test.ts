@@ -25,10 +25,14 @@ test('daemon command registry owns specialized handler routes', () => {
     INTERNAL_COMMANDS.leaseRelease,
   ]);
   assert.deepEqual(listDaemonHandlerCommands('snapshot').sort(), [
+    PUBLIC_COMMANDS.accessibilityAudit,
+    PUBLIC_COMMANDS.accessibilityLint,
+    PUBLIC_COMMANDS.accessibilityReport,
     PUBLIC_COMMANDS.alert,
     PUBLIC_COMMANDS.diff,
     PUBLIC_COMMANDS.settings,
     PUBLIC_COMMANDS.snapshot,
+    PUBLIC_COMMANDS.voiceOver,
     PUBLIC_COMMANDS.wait,
   ]);
   assert.equal(getDaemonCommandRoute(PUBLIC_COMMANDS.back), 'generic');

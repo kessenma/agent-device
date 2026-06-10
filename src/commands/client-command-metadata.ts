@@ -58,6 +58,12 @@ export const clientCommandMetadata = [
     launchArgs: stringArrayField(
       'Launch arguments forwarded verbatim to the platform launch command.',
     ),
+    language: stringField(
+      'iOS only: launch the app in this language (synthesizes -AppleLanguages launch args).',
+    ),
+    locale: stringField(
+      'iOS only: launch the app with this locale, for example es_ES (synthesizes -AppleLocale).',
+    ),
     relaunch: booleanField('Force relaunch.'),
     saveScript: jsonSchemaField<boolean | string>({ oneOf: [booleanSchema(), stringSchema()] }),
     noRecord: booleanField('Do not record this action.'),
@@ -102,6 +108,25 @@ export const clientCommandMetadata = [
     raw: booleanField(),
     forceFull: booleanField(),
     timeoutMs: integerField('Maximum wall-clock time for the snapshot command.'),
+  }),
+  defineClientCommandMetadata('a11y-lint', {
+    interactiveOnly: booleanField(),
+    depth: integerField(),
+    scope: stringField(),
+  }),
+  defineClientCommandMetadata('voiceover', {
+    interactiveOnly: booleanField(),
+    depth: integerField(),
+    scope: stringField(),
+  }),
+  defineClientCommandMetadata('a11y-audit', {
+    types: stringArrayField(
+      'Audit types to run (contrast, element-detection, hit-region, sufficient-element-description, dynamic-type, text-clipped, trait, all). Defaults to all.',
+    ),
+  }),
+  defineClientCommandMetadata('a11y-report', {
+    out: stringField('Write the report (JSON plus a sibling .txt) to this path.'),
+    scope: stringField(),
   }),
   defineClientCommandMetadata('screenshot', {
     path: stringField('Output path.'),
@@ -209,6 +234,7 @@ export const clientCommandMetadata = [
     longitude: numberField(),
     permission: stringField(),
     mode: enumField(['full', 'limited']),
+    locale: stringField('Locale identifier for settings language (for example, es_ES).'),
   }),
   defineClientCommandMetadata('metro', {
     action: requiredField(enumField(METRO_ACTION_VALUES)),

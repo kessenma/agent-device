@@ -35,6 +35,8 @@ export type DispatchContext = ScreenshotDispatchFlags & {
   activity?: string;
   launchConsole?: string;
   launchArgs?: string[];
+  language?: string;
+  locale?: string;
   clearAppState?: boolean;
   verbose?: boolean;
   logPath?: string;

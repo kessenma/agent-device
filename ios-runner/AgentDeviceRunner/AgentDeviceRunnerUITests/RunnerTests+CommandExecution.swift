@@ -805,6 +805,8 @@ extension RunnerTests {
         return Response(ok: false, error: ErrorPayload(message: "readText did not resolve text"))
       }
       return Response(ok: true, data: DataPayload(text: text))
+    case .accessibilityAudit:
+      return executeAccessibilityAudit(app: activeApp, command: command)
     case .snapshot:
       let options = SnapshotOptions(
         interactiveOnly: command.interactiveOnly ?? false,

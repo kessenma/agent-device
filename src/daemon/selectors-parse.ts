@@ -1,4 +1,5 @@
 import { AppError } from '../utils/errors.ts';
+import { isValuePredicate } from '../utils/selector-is-predicates.ts';
 
 export type SelectorKey =
   | 'id'
@@ -141,7 +142,7 @@ export function splitIsSelectorArgs(positionals: string[]): {
 } {
   const predicate = positionals[0] ?? '';
   const split = splitSelectorFromArgs(positionals.slice(1), {
-    preferTrailingValue: predicate === 'text',
+    preferTrailingValue: isValuePredicate(predicate),
   });
   return { predicate, split };
 }

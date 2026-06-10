@@ -146,6 +146,7 @@ const runnerProtocolCommandFixtures: Record<RunnerCommand['command'], RunnerComm
   keyboardDismiss: { command: 'keyboardDismiss' },
   keyboardReturn: { command: 'keyboardReturn' },
   alert: { command: 'alert', action: 'accept' },
+  accessibilityAudit: { command: 'accessibilityAudit', auditTypes: ['contrast', 'hit-region'] },
   pinch: { command: 'pinch', scale: 0.5 },
   rotateGesture: { command: 'rotateGesture', degrees: 35, x: 200, y: 420, velocity: 1 },
   transformGesture: {
@@ -355,6 +356,7 @@ test('resolveRunnerDestination uses simulator destination for simulators', () =>
 test('runner protocol fixtures cover every runner command with JSON-safe samples', () => {
   const commands = Object.keys(runnerProtocolCommandFixtures).sort();
   assert.deepEqual(commands, [
+    'accessibilityAudit',
     'alert',
     'appSwitcher',
     'back',

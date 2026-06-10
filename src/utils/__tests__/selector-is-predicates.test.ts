@@ -120,6 +120,108 @@ test('visible predicate treats Android nodes hidden from users as hidden', () =>
   assert.equal(result.pass, false);
 });
 
+test('accessible predicate passes for a labeled accessibility element', () => {
+  const node: SnapshotNode = {
+    index: 0,
+    ref: 'e0',
+    type: 'Button',
+    label: 'Save',
+    rect: { x: 0, y: 0, width: 80, height: 44 },
+    isAccessibilityElement: true,
+  };
+  const result = evaluateIsPredicate({
+    predicate: 'accessible',
+    node,
+    nodes: [node],
+    platform: 'ios',
+  });
+  assert.equal(result.pass, true);
+});
+
+test('accessible predicate fails when the element is not an accessibility element', () => {
+  const node: SnapshotNode = {
+    index: 0,
+    ref: 'e0',
+    type: 'Button',
+    label: 'Save',
+    rect: { x: 0, y: 0, width: 80, height: 44 },
+    isAccessibilityElement: false,
+  };
+  const result = evaluateIsPredicate({
+    predicate: 'accessible',
+    node,
+    nodes: [node],
+    platform: 'ios',
+  });
+  assert.equal(result.pass, false);
+});
+
+test('accessible predicate fails when there is no label or value', () => {
+  const node: SnapshotNode = {
+    index: 0,
+    ref: 'e0',
+    type: 'Button',
+    rect: { x: 0, y: 0, width: 80, height: 44 },
+  };
+  const result = evaluateIsPredicate({
+    predicate: 'accessible',
+    node,
+    nodes: [node],
+    platform: 'ios',
+  });
+  assert.equal(result.pass, false);
+});
+
+test('labeled predicate matches the accessibility label', () => {
+  const node: SnapshotNode = {
+    index: 0,
+    ref: 'e0',
+    type: 'Button',
+    label: 'Save',
+    rect: { x: 0, y: 0, width: 80, height: 44 },
+  };
+  assert.equal(
+    evaluateIsPredicate({
+      predicate: 'labeled',
+      node,
+      nodes: [node],
+      expectedText: 'Save',
+      platform: 'ios',
+    }).pass,
+    true,
+  );
+  assert.equal(
+    evaluateIsPredicate({
+      predicate: 'labeled',
+      node,
+      nodes: [node],
+      expectedText: 'Cancel',
+      platform: 'ios',
+    }).pass,
+    false,
+  );
+});
+
+test('labeled predicate falls back to value when no label is set', () => {
+  const node: SnapshotNode = {
+    index: 0,
+    ref: 'e0',
+    type: 'TextField',
+    value: '42',
+    rect: { x: 0, y: 0, width: 80, height: 44 },
+  };
+  assert.equal(
+    evaluateIsPredicate({
+      predicate: 'labeled',
+      node,
+      nodes: [node],
+      expectedText: '42',
+      platform: 'ios',
+    }).pass,
+    true,
+  );
+});
+
 test('visible predicate does not use non-hittable Android layout ancestors for rectless text', () => {
   const nodes: SnapshotNode[] = [
     {

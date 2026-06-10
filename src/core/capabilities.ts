@@ -149,6 +149,20 @@ const COMMAND_CAPABILITY_MATRIX: Record<string, CommandCapability> = {
     linux: LINUX_NONE,
   },
   snapshot: ALL_DEVICE_COMMAND_CAPABILITY,
+  'a11y-lint': ALL_DEVICE_COMMAND_CAPABILITY,
+  voiceover: ALL_DEVICE_COMMAND_CAPABILITY,
+  // Lint + utterance sections run everywhere; the embedded Apple audit degrades off-iOS.
+  'a11y-report': ALL_DEVICE_COMMAND_CAPABILITY,
+  // Wraps Apple's XCUITest performAccessibilityAudit (iOS 17+; the runner degrades gracefully on
+  // older iOS). macOS/Android are excluded — a11y-lint covers the cross-platform static checks.
+  'a11y-audit': {
+    apple: { simulator: true, device: true },
+    android: {},
+    linux: LINUX_NONE,
+    supports: (device) => device.platform === 'ios' && device.target !== 'tv',
+    unsupportedHint: () =>
+      'a11y-audit is iOS-only (XCUITest audit API). Use a11y-lint for static accessibility checks on this platform.',
+  },
   diff: ALL_DEVICE_COMMAND_CAPABILITY,
   screenshot: ALL_DEVICE_COMMAND_CAPABILITY,
   wait: ALL_DEVICE_COMMAND_CAPABILITY,

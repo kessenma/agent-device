@@ -21,6 +21,16 @@ import type {
   KeyboardCommandResult,
   SessionCloseResult,
 } from '../client-types.ts';
+import type { A11yFinding, A11yLintSummary } from '../utils/accessibility-lint.ts';
+import {
+  renderAccessibilityReportText,
+  type A11yReport,
+} from '../utils/accessibility-report.ts';
+import type { AccessibilityAuditIssue } from '../daemon/handlers/snapshot-audit.ts';
+import type {
+  ReadingOrderDivergence,
+  VoiceOverUtteranceEntry,
+} from '../utils/voiceover-order.ts';
 import { formatSnapshotText } from '../utils/output.ts';
 import { readCommandMessage } from '../utils/success-text.ts';
 import type { CliOutput } from './command-contract.ts';
@@ -168,6 +178,78 @@ export function findCliOutput(result: CommandRequestResult): CliOutput {
 export function isCliOutput(result: CommandRequestResult): CliOutput {
   const data = result as Record<string, unknown>;
   return { data, text: `Passed: is ${data.predicate ?? 'assertion'}` };
+}
+
+export function a11yLintCliOutput(result: CommandRequestResult): CliOutput {
+  const data = result as Record<string, unknown>;
+  const findings = Array.isArray(data.findings) ? (data.findings as A11yFinding[]) : [];
+  if (findings.length === 0) {
+    return { data, text: 'No accessibility issues found.' };
+  }
+  const summary = (data.summary ?? {}) as Partial<A11yLintSummary>;
+  const header = `${summary.total ?? findings.length} accessibility issue(s): ${summary.errors ?? 0} error, ${summary.warnings ?? 0} warning, ${summary.info ?? 0} info`;
+  const lines = findings.map((finding) => {
+    const label = finding.label ? ` "${finding.label}"` : '';
+    const suggestion = finding.suggestion ? ` — ${finding.suggestion}` : '';
+    return `  [${finding.severity}] ${finding.rule} @${finding.ref} ${finding.role}${label}: ${finding.message}${suggestion}`;
+  });
+  return { data, text: [header, ...lines].join('\n') };
+}
+
+export function voiceOverCliOutput(result: CommandRequestResult): CliOutput {
+  const data = result as Record<string, unknown>;
+  const utterances = Array.isArray(data.utterances)
+    ? (data.utterances as VoiceOverUtteranceEntry[])
+    : [];
+  if (utterances.length === 0) {
+    return { data, text: 'No VoiceOver-focusable elements found.' };
+  }
+  const header = `VoiceOver reading order — ${utterances.length} utterance(s) (computed approximation, not live TTS):`;
+  const lines = utterances.map(
+    (entry, index) => `  ${index + 1}. @${entry.ref} "${entry.utterance}"`,
+  );
+  const divergences = Array.isArray(data.divergences)
+    ? (data.divergences as ReadingOrderDivergence[])
+    : [];
+  if (divergences.length > 0) {
+    lines.push('Reading order diverges from visual order:');
+    for (const divergence of divergences) {
+      lines.push(`  - ${divergence.message}`);
+    }
+  }
+  return { data, text: [header, ...lines].join('\n') };
+}
+
+export function a11yAuditCliOutput(result: CommandRequestResult): CliOutput {
+  const data = result as Record<string, unknown>;
+  if (data.supported !== true) {
+    const message =
+      typeof data.message === 'string' ? data.message : 'accessibility audit is unavailable';
+    const hint = typeof data.hint === 'string' ? `\n${data.hint}` : '';
+    return { data, text: `Accessibility audit skipped: ${message}.${hint}` };
+  }
+  const issues = Array.isArray(data.issues) ? (data.issues as AccessibilityAuditIssue[]) : [];
+  if (issues.length === 0) {
+    return { data, text: 'Accessibility audit passed: no issues found.' };
+  }
+  const lines = issues.map((issue) => {
+    const target = [issue.elementType, issue.elementLabel && `"${issue.elementLabel}"`]
+      .filter(Boolean)
+      .join(' ');
+    const suffix = target ? ` (${target})` : '';
+    return `  [${issue.auditType}] ${issue.compactDescription}${suffix}`;
+  });
+  return {
+    data,
+    text: [`Accessibility audit found ${issues.length} issue(s):`, ...lines].join('\n'),
+  };
+}
+
+export function a11yReportCliOutput(result: CommandRequestResult): CliOutput {
+  const data = result as Record<string, unknown>;
+  const text = renderAccessibilityReportText(result as unknown as A11yReport);
+  const outPath = typeof data.outPath === 'string' ? data.outPath : undefined;
+  return { data, text: outPath ? `${text}\n\nReport written: ${outPath}` : text };
 }
 
 export function tapCliOutput(result: CommandRequestResult): CliOutput {

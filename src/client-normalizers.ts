@@ -279,6 +279,8 @@ export function buildFlags(options: InternalRequestOptions): CommandFlags {
     activity: options.activity,
     launchConsole: options.launchConsole,
     launchArgs: options.launchArgs,
+    language: options.language,
+    locale: options.locale,
     relaunch: options.relaunch,
     shutdown: options.shutdown,
     saveScript: options.saveScript,

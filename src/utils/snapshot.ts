@@ -51,6 +51,11 @@ export type RawSnapshotNode = {
   hiddenContentBelow?: boolean;
   interactionBlocked?: 'covered';
   presentationHints?: string[];
+  // Accessibility enrichment (Phase 0, iOS). All optional and feature-detected by the runner.
+  // `traits` is the raw UIAccessibilityTraits bitmask; decode with decodeAccessibilityTraits().
+  hint?: string;
+  traits?: number;
+  isAccessibilityElement?: boolean;
 };
 
 export type HiddenContentHint = {
@@ -146,4 +151,13 @@ export function centerOfRect(rect: Rect): Point {
     x: Math.round(rect.x + rect.width / 2),
     y: Math.round(rect.y + rect.height / 2),
   };
+}
+
+/**
+ * The text VoiceOver would announce as an element's name: its accessibility label, falling back to
+ * its value when no label is set. Shared by the a11y lint and the `is accessible`/`is labeled`
+ * assertions so they agree on what "labeled" means.
+ */
+export function nodeAccessibilityLabel(node: Pick<RawSnapshotNode, 'label' | 'value'>): string {
+  return node.label?.trim() || node.value?.trim() || '';
 }

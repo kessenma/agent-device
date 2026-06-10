@@ -11,7 +11,11 @@ import {
   resolveSelectorChain,
 } from '../selectors.ts';
 import { buildSelectorChainForNode } from '../utils/selector-build.ts';
-import { evaluateIsPredicate, isSupportedPredicate } from '../utils/selector-is-predicates.ts';
+import {
+  evaluateIsPredicate,
+  isSupportedPredicate,
+  isValuePredicate,
+} from '../utils/selector-is-predicates.ts';
 import type { RuntimeCommand } from './runtime-types.ts';
 import {
   type CapturedSnapshot,
@@ -100,7 +104,15 @@ export type GetAttrsCommandOptions = CommandContext &
 
 export type IsCommandOptions = CommandContext &
   SelectorSnapshotOptions & {
-    predicate: 'visible' | 'hidden' | 'exists' | 'editable' | 'selected' | 'text';
+    predicate:
+      | 'visible'
+      | 'hidden'
+      | 'exists'
+      | 'editable'
+      | 'selected'
+      | 'text'
+      | 'accessible'
+      | 'labeled';
     selector: string;
     expectedText?: string;
   };
@@ -265,11 +277,11 @@ export const isCommand: RuntimeCommand<IsCommandOptions, IsCommandResult> = asyn
   if (!isSupportedPredicate(options.predicate)) {
     throw new AppError(
       'INVALID_ARGS',
-      'is requires predicate: visible|hidden|exists|editable|selected|text',
+      'is requires predicate: visible|hidden|exists|editable|selected|text|accessible|labeled',
     );
   }
-  if (options.predicate === 'text' && !options.expectedText) {
-    throw new AppError('INVALID_ARGS', 'is text requires expected text value');
+  if (isValuePredicate(options.predicate) && !options.expectedText) {
+    throw new AppError('INVALID_ARGS', `is ${options.predicate} requires an expected value`);
   }
   const capture = await captureSelectorSnapshot(runtime, options, { updateSession: true });
   const chain = parseSelectorChain(options.selector);

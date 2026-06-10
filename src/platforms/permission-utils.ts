@@ -20,6 +20,8 @@ export type SettingOptions = {
   permissionMode?: string;
   latitude?: number;
   longitude?: number;
+  /** settings language: optional locale identifier (for example, es_ES). */
+  locale?: string;
 };
 const PERMISSION_TARGETS: readonly PermissionTarget[] = [
   'camera',

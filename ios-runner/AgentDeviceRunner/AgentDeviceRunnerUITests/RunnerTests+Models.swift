@@ -25,6 +25,7 @@ enum CommandType: String, Codable {
   case keyboardDismiss
   case keyboardReturn
   case alert
+  case accessibilityAudit
   case pinch
   case rotateGesture
   case transformGesture
@@ -77,7 +78,7 @@ extension CommandType {
       return CommandTraits(isInteraction: true, readOnly: .never, isLifecycle: false)
 
     // Read-only reads: eligible for the session-invalidating retry.
-    case .interactionFrame, .findText, .readText, .snapshot:
+    case .interactionFrame, .findText, .readText, .snapshot, .accessibilityAudit:
       return CommandTraits(isInteraction: false, readOnly: .always, isLifecycle: false)
 
     // Screenshot is both a read and a runner-lifecycle command (skips app-activation preflight).
@@ -148,6 +149,7 @@ struct Command: Codable {
   let raw: Bool?
   let fullscreen: Bool?
   let synthesized: Bool?
+  let auditTypes: [String]?
 }
 
 struct Response: Codable {
@@ -195,6 +197,11 @@ struct DataPayload: Codable {
   let gestureFallbackHint: String?
   let runnerFatal: Bool?
   let runnerFatalReason: String?
+  // Accessibility audit (Phase 3). `auditSupported` is false below iOS 17, where the public
+  // performAccessibilityAudit API does not exist; `auditIssues` is present (possibly empty) when
+  // the audit ran.
+  let auditSupported: Bool?
+  let auditIssues: [AccessibilityAuditIssuePayload]?
 
   init(
     message: String? = nil,
@@ -228,7 +235,9 @@ struct DataPayload: Codable {
     gestureFallbackMessage: String? = nil,
     gestureFallbackHint: String? = nil,
     runnerFatal: Bool? = nil,
-    runnerFatalReason: String? = nil
+    runnerFatalReason: String? = nil,
+    auditSupported: Bool? = nil,
+    auditIssues: [AccessibilityAuditIssuePayload]? = nil
   ) {
     self.message = message
     self.text = text
@@ -262,6 +271,8 @@ struct DataPayload: Codable {
     self.gestureFallbackHint = gestureFallbackHint
     self.runnerFatal = runnerFatal
     self.runnerFatalReason = runnerFatalReason
+    self.auditSupported = auditSupported
+    self.auditIssues = auditIssues
   }
 }
 
@@ -299,6 +310,11 @@ struct SnapshotNode: Codable {
   let parentIndex: Int?
   let hiddenContentAbove: Bool?
   let hiddenContentBelow: Bool?
+  // Accessibility enrichment (Phase 0). All feature-detected via KVC and nil when unavailable;
+  // `traits` ships as the raw UIAccessibilityTraits bitmask and is decoded to names in the TS layer.
+  let hint: String?
+  let traits: Int?
+  let isAccessibilityElement: Bool?
 }
 
 struct SnapshotOptions {

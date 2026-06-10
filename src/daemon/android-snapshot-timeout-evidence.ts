@@ -39,7 +39,7 @@ type AndroidSnapshotTimeoutEvidence =
 
 export async function maybeBuildAndroidSnapshotTimeoutFailure(params: {
   error: unknown;
-  command: 'snapshot' | 'diff';
+  command: 'snapshot' | 'diff' | 'a11y-lint' | 'voiceover' | 'a11y-report';
   logPath: string;
   session: SessionState | undefined;
   device: SessionState['device'];

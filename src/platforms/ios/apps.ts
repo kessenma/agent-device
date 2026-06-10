@@ -46,7 +46,12 @@ import {
   classifyLaunchFailure,
   launchFailureHint,
 } from './launch-diagnostics.ts';
-import { ensureBootedSimulator, getSimulatorState, requireSimulatorDevice } from './simulator.ts';
+import {
+  ensureBootedSimulator,
+  getSimulatorState,
+  requireSimulatorDevice,
+  shutdownSimulator,
+} from './simulator.ts';
 import { buildSimctlArgsForDevice } from './simctl.ts';
 import { runAppleToolCommand, runXcrun } from './tool-provider.ts';
 import { prepareIosInstallArtifact } from './install-artifact.ts';
@@ -515,6 +520,17 @@ export async function pushIosNotification(
   }
 }
 
+// com.apple.Accessibility preference keys behind the simulator's accessibility switches that
+// simctl has no public toggle for. Best-effort: unknown keys are ignored by the OS.
+const IOS_ACCESSIBILITY_DEFAULTS_KEYS: Record<
+  'reduce-motion' | 'reduce-transparency' | 'bold-text',
+  string
+> = {
+  'reduce-motion': 'ReduceMotionEnabled',
+  'reduce-transparency': 'EnhancedBackgroundContrastEnabled',
+  'bold-text': 'EnhancedTextLegibilityEnabled',
+};
+
 export async function setIosSetting(
   device: DeviceInfo,
   setting: string,
@@ -617,6 +633,78 @@ export async function setIosSetting(
       const target = await resolveIosAppearanceTarget(device, state);
       await runSimctl(device, ['ui', device.id, 'appearance', target]);
       return;
+    }
+    case 'content-size': {
+      // Public simctl Dynamic Type control; accepts size categories plus increment/decrement.
+      await runSimctl(device, ['ui', device.id, 'content_size', state.toLowerCase()]);
+      return { contentSize: state.toLowerCase() };
+    }
+    case 'increase-contrast': {
+      const enabled = parseSettingState(state);
+      await runSimctl(device, [
+        'ui',
+        device.id,
+        'increase_contrast',
+        enabled ? 'enabled' : 'disabled',
+      ]);
+      return;
+    }
+    case 'reduce-motion':
+    case 'reduce-transparency':
+    case 'bold-text': {
+      // No public simctl switch for these; write the accessibility preference directly.
+      // Apps read these at launch, so the app under test needs a relaunch to pick them up.
+      const enabled = parseSettingState(state);
+      const key = IOS_ACCESSIBILITY_DEFAULTS_KEYS[normalized];
+      await runSimctl(device, [
+        'spawn',
+        device.id,
+        'defaults',
+        'write',
+        'com.apple.Accessibility',
+        key,
+        '-bool',
+        enabled ? '1' : '0',
+      ]);
+      return {
+        note: 'Accessibility preferences are read at app launch; relaunch the app under test to apply.',
+      };
+    }
+    case 'language': {
+      const language = state.trim();
+      // AppleLanguages is a plist array; simctl defaults takes the values after -array.
+      await runSimctl(device, [
+        'spawn',
+        device.id,
+        'defaults',
+        'write',
+        '.GlobalPreferences',
+        'AppleLanguages',
+        '-array',
+        language,
+      ]);
+      const locale = options?.locale?.trim();
+      if (locale) {
+        await runSimctl(device, [
+          'spawn',
+          device.id,
+          'defaults',
+          'write',
+          '.GlobalPreferences',
+          'AppleLocale',
+          '-string',
+          locale,
+        ]);
+      }
+      // System services only pick up the new language on boot, so this is not a hot swap.
+      await shutdownSimulator(device);
+      await ensureBootedSimulator(device);
+      return {
+        language,
+        ...(locale ? { locale } : {}),
+        rebooted: true,
+        message: `Simulator language set to ${language}${locale ? ` (${locale})` : ''}; the simulator rebooted, so re-open the app session. For app-scoped language without a reboot, use: open <app> --language ${language}.`,
+      };
     }
     case 'permission': {
       if (!appBundleId) {
